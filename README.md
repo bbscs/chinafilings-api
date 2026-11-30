@@ -12,6 +12,9 @@
 - **8 Actionable Event Categories**: `earnings`, `buyback`, `insider` (buy/sell/pledge), `ma` (M&A/related-party), `dividend`, `regulatory` (inquiries/penalties), `contract`, `general`
 - **AI Institutional Enrichment**: English headline (`title_en`), 1-sentence investor impact takeaway (`impact_en`), sentiment (`bullish`/`neutral`/`bearish`) + score (`-1.0` to `+1.0`)
 - **Annual Report Supply-Chain Extraction**: Top-5 customer & supplier concentration, disclosed entity names, related-party share, and exact CNINFO PDF page citations
+- **Ambiguity-Safe Filing Lineage & Correction Tracking**:
+  - Every filing includes `lineage_status` (`resolved` | `ambiguous` | `unresolved` | `null`) and `lineage_candidates` (list of candidate `announcement_id`s when ambiguous).
+  - **Safety guard**: When two or more similar announcements from the same issuer are published close together (within 30 days) and a supplement/correction matches multiple candidates closely (score margin < 0.15), ChinaFilings marks `lineage_status: "ambiguous"` with `lineage_candidates` instead of silently marking a possibly-wrong original as `superseded` — keeping all candidate originals `current` and visible in default feeds.
 - **Dual Protocol**:
   - REST JSON / low-token Markdown (`/v1/filings`, `/v1/events`, `/v1/company/{symbol}`, `/v1/search`, `/v1/supply-chain/{symbol}`)
   - Native **HTTPS Streamable HTTP MCP Server** (`POST /mcp`) with 5 tools: `get_cn_filings`, `get_company_filings`, `get_event_signals`, `search_cn_filings`, `get_supply_chain`
