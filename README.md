@@ -1,5 +1,8 @@
 # ChinaFilings API & MCP Server (CNINFO)
 
+
+[![mcptry](https://mcptry.com/badge/cn.cnpulse.filings/chinafilings)](https://mcptry.com/servers/cn.cnpulse.filings/chinafilings)
+
 **The China Equivalent of SEC EDGAR** — Real-time official **CNINFO** China A-share corporate filings (SSE / SZSE / BSE), classified into actionable trading events with **AI English investor impact takeaways, sentiment scores (`-1.0` to `+1.0`), direct PDF links**, and native **HTTPS Model Context Protocol (MCP)** support.
 
 - **Live HTTPS Demo & Portal**: https://filings.cnpulse.cn
