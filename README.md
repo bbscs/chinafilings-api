@@ -20,8 +20,8 @@
   - **Cited-Date Lineage Matching**: Extracts the cited original disclosure date (`cited_date`) from page 1 of correction/supplement PDFs (`+0.45` exact-day / `+0.35` +/-1-day scoring bonus), allowing cross-event-type matching (e.g., `general` -> `regulatory`) and disambiguating close-together filings.
   - **Ambiguity Safety Guard**: Every filing exposes `lineage_status` (`resolved` | `ambiguous` | `unresolved` | `null`) and `lineage_candidates`; whenever multiple recent filings score within `< 0.15` within 30 days, ChinaFilings marks `lineage_status: "ambiguous"` with `lineage_candidates` and keeps all candidate originals `current` and visible.
 - **Dual Protocol**:
-  - REST JSON / low-token Markdown (`/v1/filings`, `/v1/events`, `/v1/company/{symbol}`, `/v1/search`, `/v1/supply-chain/{symbol}`)
-  - Native **HTTPS Streamable HTTP MCP Server** (`POST /mcp`) with 5 tools: `get_cn_filings`, `get_company_filings`, `get_event_signals`, `search_cn_filings`, `get_supply_chain`
+  - REST JSON / low-token Markdown (`/v1/filings`, `/v1/events`, `/v1/company/{symbol}`, `/v1/search`, `/v1/supply-chain/{symbol}`, `/v1/supply-chain/{symbol}/trend`)
+  - Native **HTTPS Streamable HTTP MCP Server** (`POST /mcp`) with 6 tools: `get_cn_filings`, `get_company_filings`, `get_event_signals`, `search_cn_filings`, `get_supply_chain`, `get_supply_chain_trend`
 
 ## Quick Start (HTTPS MCP Server)
 
@@ -58,6 +58,7 @@ curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/supp
 | `get_event_signals` | Query classified actionable event signals (`earnings`, `buyback`, `insider`, `ma`, `dividend`, `regulatory`, `contract`, `general`) with sentiment scores |
 | `search_cn_filings` | Full-text search across China A-share CNINFO corporate filings |
 | `get_supply_chain` | Extract Top-5 Customer & Top-5 Supplier concentration numbers, disclosed entity names (when non-anonymized), related-party share, and exact CNINFO PDF page citations directly from a China A-share company's official annual report (`symbol`, optional `year`) |
+| `get_supply_chain_trend` | Compare multi-year (FY2023–FY2025) Top-5 Customer, Top-1 Customer, Related-Party, and Top-5 Supplier concentration trends from official CNINFO annual reports (`symbol`, optional `years=2..5`, `format=json\|markdown`) |
 
 ## REST API Endpoints
 
@@ -68,3 +69,4 @@ curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/supp
 | `GET /v1/company/{symbol}` | Retrieve filings and event signals for a specific China A-share stock symbol |
 | `GET /v1/search` | Search A-share corporate filings by keyword |
 | `GET /v1/supply-chain/{symbol}` | Extract Top-5 Customer & Top-5 Supplier concentration numbers, disclosed entity names, related-party share, and exact CNINFO PDF page citations from official annual reports. Optional query params: `year` (e.g. `2025`) and `format=json\|markdown` |
+| `GET /v1/supply-chain/{symbol}/trend` | Compare multi-year (FY2023–FY2025) Top-5 Customer, Top-1 Customer, Related-Party, and Top-5 Supplier concentration trends from official CNINFO annual reports. Optional query params: `years=2..5` (default `3`) and `format=json\|markdown` |
