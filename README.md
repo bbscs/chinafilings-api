@@ -16,13 +16,14 @@
 - **AI Institutional Enrichment**: English headline (`title_en`), 1-sentence investor impact takeaway (`impact_en`), sentiment (`bullish`/`neutral`/`bearish`) + score (`-1.0` to `+1.0`)
 - **Annual Report Supply-Chain Extraction**: Top-5 customer & supplier concentration, disclosed entity names, related-party share, and exact CNINFO PDF page citations
 - **Institutional Roadshows & Research Notes**: Official CNINFO Investor Relations Activity Records (`投资者关系活动记录表`) summarized into participating institution counts, notable/foreign fund flags, management tone, forward guidance, and key Q&A highlights
+- **Denoised Board Secretary Q&A**: Official SZSE IRM (`互动易`) Q&As with 3-layer denoising (drops shareholder-count spam, stock-price venting, absurd/troll questions & evasive boilerplate) and two-axis AI English signal grading (`confirmed` / `in_progress` / `denied`) with transparent `denoising_stats`
 - **Ambiguity-Safe Filing Lineage & Correction Tracking**:
   - **Correction vs. Supplement Separation**: Distinguishes superseding corrections (`amendment_type: "correction"` -> links via `supersedes_id`, marks prior filing `superseded`) from additive supplements (`amendment_type: "supplement"`, e.g. `补充公告` -> links via `supplements_id`, keeps the original filing `current` and visible in default feeds so core numbers are never hidden).
   - **Cited-Date Lineage Matching**: Extracts the cited original disclosure date (`cited_date`) from page 1 of correction/supplement PDFs (`+0.45` exact-day / `+0.35` +/-1-day scoring bonus), allowing cross-event-type matching (e.g., `general` -> `regulatory`) and disambiguating close-together filings.
   - **Ambiguity Safety Guard**: Every filing exposes `lineage_status` (`resolved` | `ambiguous` | `unresolved` | `null`) and `lineage_candidates`; whenever multiple recent filings score within `< 0.15` within 30 days, ChinaFilings marks `lineage_status: "ambiguous"` with `lineage_candidates` and keeps all candidate originals `current` and visible.
 - **Dual Protocol**:
-  - REST JSON / low-token Markdown (`/v1/filings`, `/v1/events`, `/v1/company/{symbol}`, `/v1/search`, `/v1/supply-chain/{symbol}`, `/v1/supply-chain/{symbol}/trend`, `/v1/supply-chain/search`, `/v1/roadshows`, `/v1/roadshows/summary`)
-  - Native **HTTPS Streamable HTTP MCP Server** (`POST /mcp`) with 9 tools: `get_cn_filings`, `get_company_filings`, `get_event_signals`, `search_cn_filings`, `get_supply_chain`, `get_supply_chain_trend`, `search_supply_chain_mentions`, `get_institutional_roadshows`, `get_roadshow_summary`
+  - REST JSON / low-token Markdown (`/v1/filings`, `/v1/events`, `/v1/company/{symbol}`, `/v1/search`, `/v1/supply-chain/{symbol}`, `/v1/supply-chain/{symbol}/trend`, `/v1/supply-chain/search`, `/v1/roadshows`, `/v1/roadshows/summary`, `/v1/ir-qa`)
+  - Native **HTTPS Streamable HTTP MCP Server** (`POST /mcp`) with 10 tools: `get_cn_filings`, `get_company_filings`, `get_event_signals`, `search_cn_filings`, `get_supply_chain`, `get_supply_chain_trend`, `search_supply_chain_mentions`, `get_institutional_roadshows`, `get_roadshow_summary`, `search_ir_qa`
 
 ## Quick Start (HTTPS MCP Server)
 
@@ -52,6 +53,8 @@ curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/supp
 curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/roadshows?symbol=002475&limit=5"
 
 curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/roadshows/summary?symbol=000516"
+
+curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/ir-qa?keyword=humanoid+robot&limit=8"
 ```
 
 ## MCP Tools
@@ -67,6 +70,7 @@ curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/road
 | `search_supply_chain_mentions` | Reverse supply-chain lookup across CNINFO full-text filings + cached Top-5 customer/supplier disclosures, with built-in EN->ZH entity resolution (`entity` in EN/ZH e.g. `NVIDIA`, `Huawei`, `Tesla`, `CATL`, optional `days=365`, `limit=15`, `format=json\|markdown`) |
 | `get_institutional_roadshows` | List official CNINFO institutional roadshow / site-visit disclosures by symbol or keyword (with English aliases) |
 | `get_roadshow_summary` | Extract structured English Q&A, participating funds, foreign institution flag, and management guidance from an official roadshow PDF |
+| `search_ir_qa` | Search official China A-share Board Secretary Q&As (SZSE IRM / 互动易) with 3-layer denoising and English signal grading (`confirmed`, `in_progress`, `denied`) |
 
 ## REST API Endpoints
 
@@ -80,4 +84,5 @@ curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/road
 | `GET /v1/supply-chain/{symbol}/trend` | Compare multi-year (FY2023–FY2025) Top-5 Customer, Top-1 Customer, Related-Party, and Top-5 Supplier concentration trends from official CNINFO annual reports. Optional query params: `years=2..5` (default `3`) and `format=json\|markdown` |
 | `GET /v1/supply-chain/search` | Reverse supply-chain lookup across CNINFO full-text filings + cached Top-5 customer/supplier disclosures, with built-in EN->ZH entity resolution. Query params: `entity` (in EN/ZH e.g. `NVIDIA`, `Huawei`, `Tesla`, `CATL`), optional `days=365`, `limit=15`, and `format=json\|markdown` |
 | `GET /v1/roadshows` | List official CNINFO Institutional Investor Relations Activity Records (投资者关系活动记录表 — mandatory disclosures of closed-door broker/fund site visits & analyst briefings). Params: `symbol`, `keyword`, `days`, `limit`, `format=json\|markdown` |
-| `GET /v1/roadshows/summary` | Download and summarize an official CNINFO Institutional Roadshow PDF into structured English research notes (participating institution count & notable funds, foreign fund flag, management tone, forward guidance on orders/margins/capacity/overseas-tariffs, and key Q&A highlights). Params: `symbol`, `announcement_id`, `format=json\|markdown` 
+| `GET /v1/roadshows/summary` | Download and summarize an official CNINFO Institutional Roadshow PDF into structured English research notes (participating institution count & notable funds, foreign fund flag, management tone, forward guidance on orders/margins/capacity/overseas-tariffs, and key Q&A highlights). Params: `symbol`, `announcement_id`, `format=json\|markdown` |
+| `GET /v1/ir-qa` | Search official SZSE IRM (互动易) Board Secretary Q&As with 3-layer denoising (drops shareholder-count spam, stock-price venting, absurd/troll questions & evasive boilerplate) and two-axis AI English signal grading (confirmed / in_progress / denied) with transparent `denoising_stats`. Params: `symbol`, `keyword`, `only_high_signal` (default `true`), `limit`, `format=json\|markdown` |
