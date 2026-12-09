@@ -15,17 +15,18 @@
 - **8 Actionable Event Categories**: `earnings`, `buyback`, `insider` (buy/sell/pledge), `ma` (M&A/related-party), `dividend`, `regulatory` (inquiries/penalties), `contract`, `general`
 - **AI Institutional Enrichment**: English headline (`title_en`), 1-sentence investor impact takeaway (`impact_en`), sentiment (`bullish`/`neutral`/`bearish`) + score (`-1.0` to `+1.0`)
 - **Annual Report Supply-Chain Extraction**: Top-5 customer & supplier concentration, disclosed entity names, related-party share, and exact CNINFO PDF page citations
+- **Institutional Roadshows & Research Notes**: Official CNINFO Investor Relations Activity Records (`投资者关系活动记录表`) summarized into participating institution counts, notable/foreign fund flags, management tone, forward guidance, and key Q&A highlights
 - **Ambiguity-Safe Filing Lineage & Correction Tracking**:
   - **Correction vs. Supplement Separation**: Distinguishes superseding corrections (`amendment_type: "correction"` -> links via `supersedes_id`, marks prior filing `superseded`) from additive supplements (`amendment_type: "supplement"`, e.g. `补充公告` -> links via `supplements_id`, keeps the original filing `current` and visible in default feeds so core numbers are never hidden).
   - **Cited-Date Lineage Matching**: Extracts the cited original disclosure date (`cited_date`) from page 1 of correction/supplement PDFs (`+0.45` exact-day / `+0.35` +/-1-day scoring bonus), allowing cross-event-type matching (e.g., `general` -> `regulatory`) and disambiguating close-together filings.
   - **Ambiguity Safety Guard**: Every filing exposes `lineage_status` (`resolved` | `ambiguous` | `unresolved` | `null`) and `lineage_candidates`; whenever multiple recent filings score within `< 0.15` within 30 days, ChinaFilings marks `lineage_status: "ambiguous"` with `lineage_candidates` and keeps all candidate originals `current` and visible.
 - **Dual Protocol**:
-  - REST JSON / low-token Markdown (`/v1/filings`, `/v1/events`, `/v1/company/{symbol}`, `/v1/search`, `/v1/supply-chain/{symbol}`, `/v1/supply-chain/{symbol}/trend`, `/v1/supply-chain/search`)
-  - Native **HTTPS Streamable HTTP MCP Server** (`POST /mcp`) with 7 tools: `get_cn_filings`, `get_company_filings`, `get_event_signals`, `search_cn_filings`, `get_supply_chain`, `get_supply_chain_trend`, `search_supply_chain_mentions`
+  - REST JSON / low-token Markdown (`/v1/filings`, `/v1/events`, `/v1/company/{symbol}`, `/v1/search`, `/v1/supply-chain/{symbol}`, `/v1/supply-chain/{symbol}/trend`, `/v1/supply-chain/search`, `/v1/roadshows`, `/v1/roadshows/summary`)
+  - Native **HTTPS Streamable HTTP MCP Server** (`POST /mcp`) with 9 tools: `get_cn_filings`, `get_company_filings`, `get_event_signals`, `search_cn_filings`, `get_supply_chain`, `get_supply_chain_trend`, `search_supply_chain_mentions`, `get_institutional_roadshows`, `get_roadshow_summary`
 
 ## Quick Start (HTTPS MCP Server)
 
-Add this directly to **Cursor**, **Claude Desktop**, or any MCP client using the public demo key (`150 req/day`):
+Add this directly to **Cursor**, **Claude Desktop**, or any MCP client using the public demo key (`50 req/day per IP`):
 
 ```json
 {
@@ -47,6 +48,10 @@ curl -H "X-API-Key: cf_demo_public_readonly" \
   "https://filings.cnpulse.cn/v1/events?lang=en&limit=5"
 
 curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/supply-chain/300750"
+
+curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/roadshows?symbol=002475&limit=5"
+
+curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/roadshows/summary?symbol=000516"
 ```
 
 ## MCP Tools
@@ -60,6 +65,8 @@ curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/supp
 | `get_supply_chain` | Extract Top-5 Customer & Top-5 Supplier concentration numbers, disclosed entity names (when non-anonymized), related-party share, and exact CNINFO PDF page citations directly from a China A-share company's official annual report (`symbol`, optional `year`) |
 | `get_supply_chain_trend` | Compare multi-year (FY2023–FY2025) Top-5 Customer, Top-1 Customer, Related-Party, and Top-5 Supplier concentration trends from official CNINFO annual reports (`symbol`, optional `years=2..5`, `format=json\|markdown`) |
 | `search_supply_chain_mentions` | Reverse supply-chain lookup across CNINFO full-text filings + cached Top-5 customer/supplier disclosures, with built-in EN->ZH entity resolution (`entity` in EN/ZH e.g. `NVIDIA`, `Huawei`, `Tesla`, `CATL`, optional `days=365`, `limit=15`, `format=json\|markdown`) |
+| `get_institutional_roadshows` | List official CNINFO institutional roadshow / site-visit disclosures by symbol or keyword (with English aliases) |
+| `get_roadshow_summary` | Extract structured English Q&A, participating funds, foreign institution flag, and management guidance from an official roadshow PDF |
 
 ## REST API Endpoints
 
@@ -72,3 +79,5 @@ curl -H "X-API-Key: cf_demo_public_readonly" "https://filings.cnpulse.cn/v1/supp
 | `GET /v1/supply-chain/{symbol}` | Extract Top-5 Customer & Top-5 Supplier concentration numbers, disclosed entity names, related-party share, and exact CNINFO PDF page citations from official annual reports. Optional query params: `year` (e.g. `2025`) and `format=json\|markdown` |
 | `GET /v1/supply-chain/{symbol}/trend` | Compare multi-year (FY2023–FY2025) Top-5 Customer, Top-1 Customer, Related-Party, and Top-5 Supplier concentration trends from official CNINFO annual reports. Optional query params: `years=2..5` (default `3`) and `format=json\|markdown` |
 | `GET /v1/supply-chain/search` | Reverse supply-chain lookup across CNINFO full-text filings + cached Top-5 customer/supplier disclosures, with built-in EN->ZH entity resolution. Query params: `entity` (in EN/ZH e.g. `NVIDIA`, `Huawei`, `Tesla`, `CATL`), optional `days=365`, `limit=15`, and `format=json\|markdown` |
+| `GET /v1/roadshows` | List official CNINFO Institutional Investor Relations Activity Records (投资者关系活动记录表 — mandatory disclosures of closed-door broker/fund site visits & analyst briefings). Params: `symbol`, `keyword`, `days`, `limit`, `format=json\|markdown` |
+| `GET /v1/roadshows/summary` | Download and summarize an official CNINFO Institutional Roadshow PDF into structured English research notes (participating institution count & notable funds, foreign fund flag, management tone, forward guidance on orders/margins/capacity/overseas-tariffs, and key Q&A highlights). Params: `symbol`, `announcement_id`, `format=json\|markdown` 
