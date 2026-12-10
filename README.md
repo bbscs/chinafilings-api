@@ -1,13 +1,14 @@
 # ChinaFilings API & MCP Server (CNINFO)
 
 
-[![mcptry](https://mcptry.com/badge/cn.cnpulse.filings/chinafilings)](https://mcptry.com/servers/cn.cnpulse.filings/chinafilings)
+[![mcptry](https://mcptry.com/badge/cn.cnpulse.filings/chinafilings)](https://mcptry.com/servers/cn.cnpulse.filings/chinafilings) [![Run in Postman](https://run.pstmn.io/button.svg)](https://www.postman.com/xiaoliyang74-9050642/cnpulse-china-a-share-filings-supply-chain-real-time-news-apis/collection/1uhrkkx/chinafilings-api-cninfo-a-share-filings-supply-chain-roadshows-ir-q-a)
 
 **The China Equivalent of SEC EDGAR** — Real-time official **CNINFO** China A-share corporate filings (SSE / SZSE / BSE), classified into actionable trading events with **AI English investor impact takeaways, sentiment scores (`-1.0` to `+1.0`), direct PDF links**, and native **HTTPS Model Context Protocol (MCP)** support.
 
 - **Live HTTPS Demo & Portal**: https://filings.cnpulse.cn
 - **RapidAPI Marketplace**: https://rapidapi.com/liyangxiao/api/chinafilings-china-a-share-filings-event-signals
 - **Interactive OpenAPI Docs**: https://filings.cnpulse.cn/docs
+- **Postman Public Workspace**: [Try live in Postman](https://www.postman.com/xiaoliyang74-9050642/cnpulse-china-a-share-filings-supply-chain-real-time-news-apis/collection/1uhrkkx/chinafilings-api-cninfo-a-share-filings-supply-chain-roadshows-ir-q-a) | [Direct Collection JSON](https://filings.cnpulse.cn/postman_collection.json)
 
 ## Key Features
 
