@@ -1,0 +1,298 @@
+{
+  "name": "ChinaFilings - Daily A-Share Filing Alerts",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "7cbb1108-201e-458f-a2bc-9acb9884f606",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 19,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "7fd6fe33-aafd-46d2-8aca-a293b1859ef1",
+      "name": "Daily 19:30 China time",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Edit the watchlist, then test manually before enabling the schedule.\nconst symbols = ['600519','300750','002475'];\nconst sendTelegram = false; // change only after configuring your own Telegram credential + Chat ID\nconst telegramChatId = ''; // your own chat/channel ID; never embed a token\nconst limit = 50;\nconst list = [...new Set(symbols.map(s => String(s).trim()))];\nif (!list.length || list.some(s => !/^\\d{6}$/.test(s))) throw new Error('Use six-digit A-share symbols (strings).');\nif (list.length > 50) throw new Error('Maximum 50 symbols. Public demo quota is 50 requests per IP per day, shared across workflows.');\nif (sendTelegram && !telegramChatId) throw new Error('Set Telegram Chat ID or leave sendTelegram=false.');\nreturn list.map(symbol => ({json:{symbol,limit,sendTelegram,telegramChatId}}));"
+      },
+      "id": "8e44233c-e322-4343-ab80-e94a9ddb8276",
+      "name": "Watchlist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://filings.cnpulse.cn/v1/company/' + $json.symbol }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "={{ $json.limit }}"
+            },
+            {
+              "name": "lang",
+              "value": "both"
+            },
+            {
+              "name": "include_superseded",
+              "value": "true"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "376bbdea-b0ab-4cff-a590-287ea9f0272d",
+      "name": "ChinaFilings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs once for all HTTP responses. Only successful, schema-valid responses count.\nconst inputs = $input.all();\nconst config = $('Watchlist').all();\nif (inputs.length !== config.length) throw new Error('Unexpected HTTP response count');\nconst store = $getWorkflowStaticData('global');\nconst delivered = new Set(Array.isArray(store.deliveredAnnouncementIds) ? store.deliveredAnnouncementIds : []);\nconst pending = new Map();\nconst capped = [];\nfor (let i=0;i<inputs.length;i++) {\n  const x = inputs[i].json;\n  const symbol = config[i].json.symbol;\n  const status = Number(x.statusCode);\n  if (status===401 || status===403) throw new Error(symbol+': ChinaFilings authentication failed (HTTP '+status+'). Check X-API-Key.');\n  if (status===429) throw new Error(symbol+': ChinaFilings rate limit reached (HTTP 429). Retry after quota resets.');\n  if (!Number.isFinite(status)||status<200||status>=300) throw new Error(symbol+': ChinaFilings HTTP '+status);\n  const body=x.body;\n  if (!body || !Array.isArray(body.filings) || String(body.meta?.symbol)!==symbol) throw new Error(symbol+': unexpected ChinaFilings response schema');\n  if (body.filings.length >= config[i].json.limit) capped.push(symbol);\n  for (const f of body.filings) {\n    const id = String(f.announcement_id ?? '');\n    if(!/^\\d+$/.test(id) || String(f.symbol)!==symbol || typeof f.pdf_url!=='string' || !/^https:\\/\\/static\\.cninfo\\.com\\.cn\\//i.test(f.pdf_url)) throw new Error(symbol+': filing missing a valid CNINFO announcement ID, symbol or PDF URL');\n    if (!delivered.has(id) && !pending.has(id)) pending.set(id,f);\n  }\n}\nconst all = [...pending.values()].sort((a,b)=>String(b.published_at||'').localeCompare(String(a.published_at||'')));\nconst cfg = config[0].json;\nconst prefix='ChinaFilings | A-share filing alerts';\nconst capNote=capped.length ? '\\nWarning: result limit reached for '+capped.join(', ')+'. This digest may miss older filings.' : '';\nif(!all.length) return [{json:{send:false,count:0,text:'No new filings in the returned window.'+capNote,announcementIds:[]}}];\nconst blocks=[];\nlet ids=[], lines=[], size=prefix.length+capNote.length+50;\nfor(const f of all){\n  const marker = f.amendment_type==='correction'?'[CORRECTION] ':f.amendment_type==='supplement'?'[SUPPLEMENT] ':'';\n  const status=f.filing_status ? ' | '+f.filing_status : '';\n  const title=String(f.title_en||f.title||'(untitled)').slice(0,300);\n  const original=f.title_en&&f.title&&f.title_en!==f.title? '\\n'+String(f.title).slice(0,150):'';\n  const line=marker+f.symbol+' '+String(f.company_name||'').slice(0,80)+status+'\\n'+title+original+'\\n'+String(f.published_at||'Date unavailable')+'\\n'+f.pdf_url;\n  if(size+line.length>3600 && ids.length){blocks.push({ids,lines}); ids=[]; lines=[]; size=prefix.length+capNote.length+50;}\n  ids.push(String(f.announcement_id)); lines.push(line); size+=line.length+2;\n}\nif(ids.length) blocks.push({ids,lines});\nreturn blocks.map((b,i)=>({json:{send:cfg.sendTelegram,chatId:cfg.telegramChatId,count:b.ids.length,totalNew:all.length,announcementIds:b.ids,text:prefix+' ('+(i+1)+'/'+blocks.length+')'+capNote+'\\n\\n'+b.lines.join('\\n\\n')}}));"
+      },
+      "id": "9b2c2bf9-072b-46fb-a83c-4e72cb2cfd1a",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1429b91-357e-4961-ba85-3f453bf9f00b",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6cd1a5e0-8a7e-4a31-8dac-71f5f45b6835",
+      "name": "Send enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "fe281cf3-a86c-4e86-b79b-1024904c7665",
+      "name": "Telegram - optional",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        0
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Executed only after Telegram returns success for ALL digest chunks.\nconst results=$input.all();\nif (!results.length || results.some(x=>x.json.ok===false || !Number.isInteger(x.json.message_id ?? x.json.result?.message_id))) throw new Error('Telegram did not confirm delivery');\nconst batches=$('Build digest').all();\nif(results.length!==batches.length) throw new Error('Telegram output count does not match digest count; state not committed.');\nconst state=$getWorkflowStaticData('global');\nconst previous=Array.isArray(state.deliveredAnnouncementIds)?state.deliveredAnnouncementIds:[];\nconst sent=batches.flatMap(x=>x.json.announcementIds);\nstate.deliveredAnnouncementIds=[...new Set([...previous,...sent])].slice(-10000);\nreturn [{json:{delivered:sent.length,message:'Digest sent; announcement IDs recorded. State persists only in successful production runs.'}}];"
+      },
+      "id": "81df50dc-a0d4-4a91-a574-1a1ce31685b1",
+      "name": "Record delivered IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "662b00d5-c861-4671-a429-9cc311604768",
+      "name": "Preview only",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "width": 570,
+        "height": 230,
+        "content": "## ChinaFilings daily filing alerts\n1. ChinaFilings node → Header Auth: name X-API-Key, value your key (public demo available on filings.cnpulse.cn).\n2. Manual run with sendTelegram=false; inspect Preview only.\n3. Optional: enable the Telegram node, configure its credentials + your Chat ID in Watchlist, enable sendTelegram, publish schedule.\nNo messages are sent by default."
+      },
+      "id": "3a560b23-0591-4259-a124-feee4474c953",
+      "name": "Setup / no secrets",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 19:30 China time": {
+      "main": [
+        [
+          {
+            "node": "Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Watchlist": {
+      "main": [
+        [
+          {
+            "node": "ChinaFilings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ChinaFilings": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Send enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram - optional": {
+      "main": [
+        [
+          {
+            "node": "Record delivered IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send enabled?": {
+      "main": [
+        [
+          {
+            "node": "Telegram - optional",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preview only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Shanghai"
+  },
+  "pinData": {},
+  "versionId": "4bd9c831-a644-4390-aec6-1efcf5b08462",
+  "tags": []
+}
