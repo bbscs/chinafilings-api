@@ -9,6 +9,7 @@
 - **RapidAPI Marketplace**: https://rapidapi.com/liyangxiao/api/chinafilings-china-a-share-filings-event-signals
 - **Interactive OpenAPI Docs**: https://filings.cnpulse.cn/docs
 - **Postman Public Workspace**: [Try live in Postman](https://www.postman.com/xiaoliyang74-9050642/cnpulse-china-a-share-filings-supply-chain-real-time-news-apis/collection/1uhrkkx/chinafilings-api-cninfo-a-share-filings-supply-chain-roadshows-ir-q-a) | [Direct Collection JSON](https://filings.cnpulse.cn/postman_collection.json)
+- **Dify Research Workflow (One-Click Import)**: [Import DSL URL](https://filings.cnpulse.cn/dify_workflow.yml) (Input A-share ticker -> cited institutional brief)
 
 ## Key Features
 
